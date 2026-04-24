@@ -31,6 +31,10 @@
   --glass-border: rgba(255, 255, 255, 0.08);
   --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.3);
   --shadow-heavy: 0 32px 80px rgba(0, 0, 0, 0.5);
+  --medical-success: #10b981;
+  --medical-warning: #f59e0b;
+  --medical-danger: #ef4444;
+  --medical-info: #0ea5e9;
 }
 
 /* ─── Light Mode Overrides ─── */
@@ -461,4 +465,36 @@ body.light .tech-ticker-text {
 
 .no-theme-transition {
   transition: none !important;
+}
+
+/* ─── Medical Clinical Animations ─── */
+@keyframes heart-pulse {
+  0% { transform: scale(1); opacity: 1; }
+  15% { transform: scale(1.15); opacity: 0.8; }
+  30% { transform: scale(1); opacity: 1; }
+  45% { transform: scale(1.15); opacity: 0.8; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.medical-heart-pulse {
+  animation: heart-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes scanner {
+  0% { transform: translateY(-100%); opacity: 0; }
+  50% { opacity: 0.5; }
+  100% { transform: translateY(100%); opacity: 0; }
+}
+
+.clinical-scanner::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--medical-info), transparent);
+  animation: scanner 3s linear infinite;
+  box-shadow: 0 0 15px var(--medical-info);
+  pointer-events: none;
 }

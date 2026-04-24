@@ -20,7 +20,10 @@ from io import BytesIO
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
 import time
-from typing import Optional
+from typing import Optional, List
+from blockchain import sentinel_ledger
+from notifications import notification_service
+from learning import learning_system
 
 load_dotenv()
 
@@ -566,6 +569,33 @@ async def process_data(file: UploadFile = File(...), user_info: dict = Depends(g
         }
         safe_insert_report(report_data)
 
+        # --- BLOCKCHAIN INTEGRATION ---
+        try:
+            sentinel_ledger.add_block({
+                "type": "Diagnostic Report",
+                "system_id": system_id,
+                "status": report_data['status'],
+                "health": report_data['latest_health'],
+                "user_id": user_id,
+                "timestamp": report_data['timestamp']
+            })
+            print(f"[BLOCKCHAIN] New block added for {system_id}")
+        except Exception as e:
+            print(f"[BLOCKCHAIN] Error: {e}")
+
+        # --- SMART ALERTS ---
+        if report_data['latest_health'] < 85:
+            severity = "CRITICAL" if report_data['latest_health'] < 70 else "WARNING"
+            msg = f"Device {system_id} requires attention. Health: {report_data['latest_health']:.1f}%"
+            notification_service.send_alert(email, msg, severity)
+            
+        # --- LEARNING SYSTEM ---
+        if report_data['status'] == 'Critical':
+            failure_type = "Unspecified Component Failure"
+            if issues:
+                failure_type = issues[0]['component']
+            learning_system.record_failure(failure_type)
+
         return {
             "system_id": system_id,
             "summary": summary,
@@ -1097,6 +1127,43 @@ async def chat_endpoint(req: ChatRequest):
         timestamp=time.strftime("%Y-%m-%d %H:%M:%S"),
         language=lang_code
     )
+
+# --- NEW FEATURES ENDPOINTS ---
+
+@app.get("/api/blockchain")
+async def get_blockchain(user_info: dict = Depends(get_current_user_role)):
+    """Retrieve the immutable maintenance ledger."""
+    return {
+        "chain": sentinel_ledger.get_chain_json(),
+        "is_valid": sentinel_ledger.is_chain_valid(),
+        "length": len(sentinel_ledger.chain)
+    }
+
+@app.get("/api/notifications")
+async def get_notifications(user_info: dict = Depends(get_current_user_role)):
+    """Retrieve smart alert history."""
+    return {"notifications": notification_service.get_history()}
+
+@app.get("/api/learning")
+async def get_learning_metrics(user_info: dict = Depends(get_current_user_role)):
+    """Retrieve AI learning progress and failure distribution."""
+    return learning_system.get_metrics()
+
+@app.post("/api/blockchain/maintenance")
+async def record_maintenance(req: dict, user_info: dict = Depends(get_current_user_role)):
+    """Manually record a maintenance action in the blockchain."""
+    system_id = req.get("system_id", "Unknown")
+    action = req.get("action", "General Maintenance")
+    
+    block = sentinel_ledger.add_block({
+        "type": "Maintenance Action",
+        "system_id": system_id,
+        "action": action,
+        "user_id": user_info['user_id'],
+        "timestamp": time.time()
+    })
+    
+    return {"message": "Maintenance recorded in blockchain", "block_index": block.index}
 
 # SPA Catch-all: Route all non-API requests to index.html for frontend routing
 @app.get("/{full_path:path}")

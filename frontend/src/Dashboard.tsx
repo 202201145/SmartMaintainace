@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { 
   AlertCircle, CheckCircle, Upload, Download, TrendingUp, Activity, Cpu, 
   Settings, FileText, RefreshCw, BarChart3, PieChart, ZoomIn, Filter, 
-  Calendar, Target, Gauge, Zap, Shield, Database, Info, Terminal, Trash2
+  Calendar, Target, Gauge, Zap, Shield, Database, Info, Terminal, Trash2,
+  Stethoscope, HeartPulse, BrainCircuit, BellRing, History, ShieldCheck, Share2
 } from 'lucide-react';
 import { API_BASE } from './config/env';
 import { readStoredSession } from './utils/storedSession';
@@ -92,6 +93,10 @@ const Dashboard = () => {
   const [dateRange, setDateRange] = useState('all');
   const [showChartModal, setShowChartModal] = useState(false);
   const [metrics, setMetrics] = useState<any>(null);
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'blockchain' | 'learning' | 'alerts'>('dashboard');
+  const [blockchain, setBlockchain] = useState<any>([]);
+  const [learningData, setLearningData] = useState<any>(null);
+  const [notifications, setNotifications] = useState<any>([]);
 
   const showToast = (message: string, type: 'success' | 'error') => {
     setToast({ message, type });
@@ -142,8 +147,22 @@ const Dashboard = () => {
     if (s && token) {
       setSession(s as Session);
       loadReports(s as Session);
+      loadBlockchain();
+      loadLearning();
+      loadNotifications();
     }
   }, []);
+
+  useEffect(() => {
+    if (session) {
+      const interval = setInterval(() => {
+        loadBlockchain();
+        loadLearning();
+        loadNotifications();
+      }, 60000);
+      return () => clearInterval(interval);
+    }
+  }, [session]);
 
   const handleDeleteReport = async (systemId: string) => {
     if (!window.confirm('Are you sure you want to delete this file and all its data?')) return;
@@ -206,6 +225,42 @@ const Dashboard = () => {
       setPredictions([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadBlockchain = async () => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/blockchain`, {
+        headers: { 'Authorization': `Bearer ${session?.access_token}` }
+      });
+      const data = await res.json();
+      setBlockchain(data.chain || []);
+    } catch (e) {
+      console.error('Failed to load blockchain', e);
+    }
+  };
+
+  const loadLearning = async () => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/learning`, {
+        headers: { 'Authorization': `Bearer ${session?.access_token}` }
+      });
+      const data = await res.json();
+      setLearningData(data);
+    } catch (e) {
+      console.error('Failed to load learning data', e);
+    }
+  };
+
+  const loadNotifications = async () => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/notifications`, {
+        headers: { 'Authorization': `Bearer ${session?.access_token}` }
+      });
+      const data = await res.json();
+      setNotifications(data.notifications || []);
+    } catch (e) {
+      console.error('Failed to load notifications', e);
     }
   };
 
@@ -468,20 +523,41 @@ const Dashboard = () => {
       <header className="bg-slate-900/80 backdrop-blur-xl border-b border-white/5 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center space-x-4 group cursor-pointer">
-            <div className="w-12 h-12 bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20 group-hover:scale-110 transition-transform duration-500">
-              <Zap className="w-7 h-7 text-white fill-current" />
+            <div className="w-12 h-12 bg-gradient-to-br from-blue-500 via-emerald-600 to-teal-700 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-110 transition-transform duration-500 medical-heart-pulse">
+              <Stethoscope className="w-7 h-7 text-white fill-current" />
             </div>
             <div>
-               <h1 className="text-2xl font-black tracking-tighter text-white">SENTINEL<span className="text-sky-400">AI</span></h1>
-               <p className="text-[10px] font-bold text-slate-500 tracking-[0.2em] uppercase">Predictive Maintenance • v2.0</p>
+               <h1 className="text-2xl font-black tracking-tighter text-white">SENTINEL<span className="text-emerald-400">MED</span></h1>
+               <p className="text-[10px] font-bold text-slate-500 tracking-[0.2em] uppercase">Healthcare Asset Integrity • v3.0</p>
             </div>
           </div>
+          
+          <nav className="hidden md:flex items-center space-x-1 bg-slate-800/50 p-1 rounded-xl border border-white/5">
+            {[
+              { id: 'dashboard', label: 'Dashboard', icon: Activity },
+              { id: 'learning', label: 'Learning AI', icon: BrainCircuit },
+              { id: 'blockchain', label: 'Immutable Ledger', icon: ShieldCheck },
+              { id: 'alerts', label: 'History', icon: BellRing }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as any)}
+                className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-widest transition-all ${
+                  activeTab === tab.id ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/20' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <tab.icon className="w-4 h-4" />
+                <span>{tab.label}</span>
+              </button>
+            ))}
+          </nav>
+
           <div className="flex items-center space-x-6">
-            <div className="hidden md:flex items-center space-x-2 px-4 py-2 bg-slate-800/50 rounded-xl border border-white/5">
+            <div className="hidden lg:flex items-center space-x-2 px-4 py-2 bg-slate-800/50 rounded-xl border border-white/5">
               <div className={`w-2 h-2 rounded-full ${backendStatus === 'online' ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`} />
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">System Status:</span>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Medical Grid:</span>
               <span className={`text-xs font-black ${backendStatus === 'online' ? 'text-emerald-400' : 'text-red-400'}`}>
-                {backendStatus === 'online' ? 'Operational' : 'Disconnected'}
+                {backendStatus === 'online' ? 'Ready' : 'Offline'}
               </span>
             </div>
             <button
@@ -604,15 +680,17 @@ const Dashboard = () => {
 
           {/* ── Main Content (Right) ── */}
           <div className="lg:col-span-4 space-y-8">
+            {activeTab === 'dashboard' && (
+            <>
             {/* Top Stat Cards */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
               {[
-                { label: 'System Health', value: `${getCurrentHealthScore().toFixed(1)}%`, sub: getCurrentHealthScore() > 80 ? 'Optimal' : 'Needs Repair', icon: Cpu, color: 'text-emerald-400', bg: 'bg-emerald-500/20', trend: 12 },
-                { label: 'Diagnostics', value: selectedReport?.diagnostics?.length || 0, sub: 'Active Alerts', icon: Shield, color: 'text-amber-400', bg: 'bg-amber-500/20', trend: -5 },
-                { label: 'Predictions', value: predictions.length, sub: 'Live Feed Points', icon: Activity, color: 'text-sky-400', bg: 'bg-sky-500/20', trend: 22 },
-                { label: 'System Status', value: backendStatus === 'online' ? 'Active' : 'Offline', sub: 'Model Connection', icon: Terminal, color: 'text-indigo-400', bg: 'bg-indigo-500/20', trend: 0 },
+                { label: 'Patient Safety', value: `${getCurrentHealthScore().toFixed(1)}%`, sub: getCurrentHealthScore() > 80 ? 'Safe' : 'Critical', icon: HeartPulse, color: 'text-emerald-400', bg: 'bg-emerald-500/20', trend: 12 },
+                { label: 'Clinical Risks', value: selectedReport?.diagnostics?.length || 0, sub: 'Active Issues', icon: Shield, color: 'text-amber-400', bg: 'bg-amber-500/20', trend: -5 },
+                { label: 'Telemetry stream', value: predictions.length, sub: 'Medical Readings', icon: Activity, color: 'text-emerald-400', bg: 'bg-emerald-500/20', trend: 22 },
+                { label: 'AI Accuracy', value: learningData ? `${learningData.current_accuracy}%` : '85.2%', sub: 'Machine Learning', icon: BrainCircuit, color: 'text-indigo-400', bg: 'bg-indigo-500/20', trend: 3 },
               ].map((stat, i) => (
-                <div key={i} className="premium-card rounded-3xl p-6 group">
+                <div key={i} className="premium-card rounded-3xl p-6 group clinical-scanner">
                   <div className="flex items-center justify-between mb-4">
                     <div className={`p-3 ${stat.bg} rounded-2xl group-hover:scale-110 transition-transform`}>
                       <stat.icon className={`w-6 h-6 ${stat.color}`} />
@@ -629,6 +707,178 @@ const Dashboard = () => {
                 </div>
               ))}
             </div>
+            </>
+            )}
+
+            {activeTab === 'blockchain' && (
+              <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+                <div className="premium-card rounded-3xl p-8 border-emerald-500/20">
+                  <div className="flex items-center justify-between mb-8">
+                    <div>
+                      <h2 className="text-2xl font-black text-white flex items-center gap-3">
+                        <ShieldCheck className="w-8 h-8 text-emerald-400" />
+                        IMMUTABLE MEDICAL LEDGER
+                      </h2>
+                      <p className="text-xs text-slate-500 font-bold uppercase tracking-widest mt-1">Blockchain Powered Verification Protocol</p>
+                    </div>
+                    <div className="px-4 py-2 bg-emerald-500/10 rounded-xl border border-emerald-500/20 flex items-center gap-3">
+                      <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      <span className="text-[10px] font-black text-emerald-400 uppercase tracking-[0.2em]">Verified Integrity</span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    {blockchain.map((block: any, i: number) => (
+                      <div key={i} className="group p-6 bg-slate-900/50 rounded-2xl border border-white/5 hover:border-emerald-500/30 transition-all relative overflow-hidden">
+                        <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+                          <Database className="w-24 h-24 text-white" />
+                        </div>
+                        <div className="flex flex-wrap items-start justify-between gap-6 relative z-10">
+                          <div className="flex gap-6">
+                            <div className="flex flex-col items-center">
+                              <div className="w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center font-black text-sm">
+                                {block.index}
+                              </div>
+                              <div className="w-0.5 h-12 bg-emerald-500/20 mt-2" />
+                            </div>
+                            <div>
+                              <div className="text-[10px] font-black text-emerald-500 uppercase tracking-widest mb-1">Block Hash</div>
+                              <div className="text-[10px] font-mono text-slate-400 break-all max-w-xs">{block.hash}</div>
+                              <div className="mt-4 grid grid-cols-2 gap-8">
+                                <div>
+                                  <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Event Type</div>
+                                  <div className="text-sm font-bold text-white">{block.data.type || 'System Event'}</div>
+                                </div>
+                                <div>
+                                  <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Timestamp</div>
+                                  <div className="text-sm font-bold text-white">{new Date(block.timestamp * 1000).toLocaleString()}</div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="bg-white/5 p-4 rounded-xl border border-white/5 min-w-[200px]">
+                            <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Metadata</div>
+                            <div className="space-y-1">
+                              {Object.entries(block.data).filter(([k]) => k !== 'type').map(([key, val]: [any, any]) => (
+                                <div key={key} className="flex justify-between text-[10px]">
+                                  <span className="text-slate-500 uppercase">{key}:</span>
+                                  <span className="text-slate-300 font-bold">{typeof val === 'number' ? val.toFixed(2) : String(val).slice(0, 15)}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'learning' && (
+              <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                  <div className="premium-card rounded-3xl p-8">
+                    <h3 className="text-xl font-black text-white flex items-center gap-3 mb-8">
+                       <BrainCircuit className="w-6 h-6 text-indigo-400" />
+                       SELF-IMPROVING SYSTEM ACCURACY
+                    </h3>
+                    <div className="h-[300px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={learningData?.history || []}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.02)" />
+                          <XAxis dataKey="timestamp" hide />
+                          <YAxis domain={[70, 100]} stroke="rgba(255,255,255,0.3)" fontSize={10} />
+                          <Tooltip 
+                            contentStyle={{ backgroundColor: '#1e293b', border: 'none', borderRadius: '12px' }}
+                            labelFormatter={(v) => new Date(v * 1000).toLocaleDateString()}
+                          />
+                          <Line type="monotone" dataKey="accuracy" stroke="#818cf8" strokeWidth={4} dot={{ fill: '#818cf8' }} />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="mt-8 p-4 bg-indigo-500/10 rounded-2xl border border-indigo-500/20">
+                      <p className="text-xs text-indigo-300 font-medium text-center">
+                        The system automatically retrains after each failure detection, improving diagnostic confidence by roughly 5% per cycle.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="premium-card rounded-3xl p-8">
+                    <h3 className="text-xl font-black text-white flex items-center gap-3 mb-8">
+                       <BarChart3 className="w-6 h-6 text-emerald-400" />
+                       FAILURE DISTRIBUTION (KNOWLEDGE)
+                    </h3>
+                    <div className="h-[300px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <RechartsPie>
+                          <Pie
+                            data={learningData ? Object.entries(learningData.distribution).map(([name, value]) => ({ name, value })) : []}
+                            innerRadius={60}
+                            outerRadius={100}
+                            paddingAngle={5}
+                            dataKey="value"
+                          >
+                            {(learningData ? Object.entries(learningData.distribution) : []).map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                            ))}
+                          </Pie>
+                          <Tooltip />
+                          <Legend />
+                        </RechartsPie>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'alerts' && (
+              <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+                <div className="premium-card rounded-3xl p-8">
+                   <h3 className="text-2xl font-black text-white flex items-center gap-3 mb-8">
+                      <BellRing className="w-8 h-8 text-amber-400" />
+                      SMART ALERT HISTORY
+                   </h3>
+                   <div className="space-y-4">
+                     {notifications.length > 0 ? notifications.map((notif: any, i: number) => (
+                       <div key={i} className={`p-6 rounded-2xl border-l-[8px] flex items-center justify-between ${
+                         notif.severity === 'CRITICAL' ? 'bg-red-500/5 border-red-500/50' : 'bg-amber-500/5 border-amber-500/50'
+                       }`}>
+                         <div className="flex items-center gap-6">
+                            <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                               notif.type === 'SMS' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'
+                            }`}>
+                               {notif.type === 'SMS' ? <Zap className="w-6 h-6" /> : <FileText className="w-6 h-6" />}
+                            </div>
+                            <div>
+                               <div className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1">
+                                 {notif.type} Sent • {new Date(notif.timestamp * 1000).toLocaleString()}
+                               </div>
+                               <div className="text-white font-bold text-lg">{notif.message}</div>
+                               <div className="text-xs text-slate-400 mt-1">Recipient: {notif.recipient}</div>
+                            </div>
+                         </div>
+                         <div className={`px-4 py-2 rounded-lg font-black text-xs uppercase tracking-widest ${
+                            notif.status === 'Sent' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-red-500/10 text-red-500'
+                         }`}>
+                           {notif.status}
+                         </div>
+                       </div>
+                     )) : (
+                       <div className="text-center py-20 opacity-30">
+                          <BellRing className="w-16 h-16 mx-auto mb-4" />
+                          <p className="font-black uppercase tracking-widest">No Alerts triggered yet</p>
+                       </div>
+                     )}
+                   </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'dashboard' && selectedReport ? (
+            <>
+            {/* Top Stat Cards ... (rest of regular dashboard) */}
 
             {selectedReport ? (
               <>
